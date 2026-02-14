@@ -2,57 +2,94 @@
 <html lang="tr">
 <head>
     <meta charset="UTF-8">
-    <title>Android TV IPTV</title>
+    <title>Android TV IPTV Pro</title>
     <style>
-        body { background: #111; color: #fff; font-family: sans-serif; padding: 20px; }
-        .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; }
-        .item { 
-            background: #222; padding: 20px; border-radius: 10px; text-align: center;
-            cursor: pointer; border: 3px solid transparent; 
+        body { background: #0a0a0a; color: #fff; font-family: sans-serif; margin: 0; padding: 20px; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 15px; }
+        .card { 
+            background: #1a1a1a; padding: 20px; border-radius: 10px; text-align: center;
+            border: 3px solid transparent; cursor: pointer; transition: 0.2s;
         }
-        .item:focus { border-color: #007bff; background: #0056b3; outline: none; transform: scale(1.05); }
+        .card:focus { border-color: #00bcd4; background: #00363a; outline: none; transform: scale(1.08); }
+        .back-btn { background: #ff5722; color: white; padding: 10px 20px; border: none; border-radius: 5px; cursor: pointer; margin-bottom: 20px; }
+        h2 { color: #00bcd4; }
     </style>
 </head>
 <body>
 
-    <h2 id="status">Kategoriler Yükleniyor...</h2>
-    <div id="category-container" class="grid"></div>
+    <div id="app">
+        <h2 id="title">IPTV Kategoriler</h2>
+        <button id="backBtn" class="back-btn" style="display:none;" onclick="showCategories()">← Kategorilere Dön</button>
+        <div id="loader">Yükleniyor...</div>
+        <div id="main-container" class="grid"></div>
+    </div>
 
     <script>
-        const user = "talha2664";
-        const pass = "FxR7HzzWub";
-        // TinyURL yerine direkt API adresini deniyoruz
-        const apiBase = "http://tinyurl.com/pan784512/player_api.php"; 
+        const config = {
+            url: "http://tinyurl.com/pan784512",
+            user: "talha2664",
+            pass: "FxR7HzzWub"
+        };
 
-        async function getCategories() {
-            // NOT: Eğer bu kısım çalışmazsa, tarayıcıda CORS engeline takılıyorsunuz demektir.
-            const url = `${apiBase}?username=${user}&password=${pass}&action=get_live_categories`;
-            
-            try {
-                const response = await fetch(url);
-                const data = await response.json();
-                
-                document.getElementById('status').innerText = "Kategoriler";
-                const container = document.getElementById('category-container');
-                
-                data.forEach((cat, index) => {
-                    const div = document.createElement('div');
-                    div.className = 'item';
-                    div.innerText = cat.category_name;
-                    div.tabIndex = 0; // Kumanda odağı için
-                    
-                    div.onfocus = () => div.scrollIntoView({ behavior: "smooth", block: "center" });
-                    
-                    container.appendChild(div);
-                    if(index === 0) div.focus();
-                });
-            } catch (e) {
-                document.getElementById('status').innerHTML = "Bağlantı Hatası! <br><small>CORS engeli veya hatalı URL.</small>";
-                console.error(e);
-            }
+        const proxy = "https://api.allorigins.win/get?url=";
+        let categoryData = [];
+
+        async function apiCall(action, extra = "") {
+            const target = `${config.url}/player_api.php?username=${config.user}&password=${config.pass}&action=${action}${extra}`;
+            const res = await fetch(proxy + encodeURIComponent(target));
+            const data = await res.json();
+            return JSON.parse(data.contents);
         }
 
-        window.onload = getCategories;
+        async function showCategories() {
+            document.getElementById('backBtn').style.display = 'none';
+            document.getElementById('title').innerText = "Kategoriler";
+            const container = document.getElementById('main-container');
+            container.innerHTML = "";
+            document.getElementById('loader').style.display = 'block';
+
+            try {
+                const cats = await apiCall("get_live_categories");
+                document.getElementById('loader').style.display = 'none';
+                cats.forEach((cat, i) => {
+                    const div = document.createElement('div');
+                    div.className = 'card';
+                    div.innerText = cat.category_name;
+                    div.tabIndex = 0;
+                    div.onclick = () => showChannels(cat.category_id, cat.category_name);
+                    container.appendChild(div);
+                    if(i === 0) div.focus();
+                });
+            } catch (e) { alert("Hata: " + e); }
+        }
+
+        async function showChannels(catId, catName) {
+            document.getElementById('loader').style.display = 'block';
+            const container = document.getElementById('main-container');
+            container.innerHTML = "";
+            document.getElementById('title').innerText = catName;
+            document.getElementById('backBtn').style.display = 'block';
+
+            try {
+                const channels = await apiCall("get_live_streams", `&category_id=${catId}`);
+                document.getElementById('loader').style.display = 'none';
+                channels.forEach((ch, i) => {
+                    const div = document.createElement('div');
+                    div.className = 'card';
+                    div.innerText = ch.name;
+                    div.tabIndex = 0;
+                    div.onclick = () => {
+                        const streamUrl = `${config.url}/live/${config.user}/${config.pass}/${ch.stream_id}.ts`;
+                        alert("Oynatılacak Kanal URL: " + streamUrl);
+                        // Burada video oynatıcı (HTML5 Video) açılabilir.
+                    };
+                    container.appendChild(div);
+                    if(i === 0) div.focus();
+                });
+            } catch (e) { alert("Kanallar yüklenemedi."); }
+        }
+
+        window.onload = showCategories;
     </script>
 </body>
 </html>
