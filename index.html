@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Android TV IPTV</title>
+    <style>
+        body { background: #111; color: #fff; font-family: sans-serif; padding: 20px; }
+        .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; }
+        .item { 
+            background: #222; padding: 20px; border-radius: 10px; text-align: center;
+            cursor: pointer; border: 3px solid transparent; 
+        }
+        .item:focus { border-color: #007bff; background: #0056b3; outline: none; transform: scale(1.05); }
+    </style>
+</head>
+<body>
+
+    <h2 id="status">Kategoriler Yükleniyor...</h2>
+    <div id="category-container" class="grid"></div>
+
+    <script>
+        const user = "talha2664";
+        const pass = "FxR7HzzWub";
+        // TinyURL yerine direkt API adresini deniyoruz
+        const apiBase = "http://tinyurl.com/pan784512/player_api.php"; 
+
+        async function getCategories() {
+            // NOT: Eğer bu kısım çalışmazsa, tarayıcıda CORS engeline takılıyorsunuz demektir.
+            const url = `${apiBase}?username=${user}&password=${pass}&action=get_live_categories`;
+            
+            try {
+                const response = await fetch(url);
+                const data = await response.json();
+                
+                document.getElementById('status').innerText = "Kategoriler";
+                const container = document.getElementById('category-container');
+                
+                data.forEach((cat, index) => {
+                    const div = document.createElement('div');
+                    div.className = 'item';
+                    div.innerText = cat.category_name;
+                    div.tabIndex = 0; // Kumanda odağı için
+                    
+                    div.onfocus = () => div.scrollIntoView({ behavior: "smooth", block: "center" });
+                    
+                    container.appendChild(div);
+                    if(index === 0) div.focus();
+                });
+            } catch (e) {
+                document.getElementById('status').innerHTML = "Bağlantı Hatası! <br><small>CORS engeli veya hatalı URL.</small>";
+                console.error(e);
+            }
+        }
+
+        window.onload = getCategories;
+    </script>
+</body>
+</html>
